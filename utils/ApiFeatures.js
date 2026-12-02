@@ -44,7 +44,7 @@ class ApiFeatures {
     fields () {
          if (this.queryStr.fields) {
             const fields = this.queryStr.select.replaceAll("," , " ")
-            this.query = this.query.sort(fields)
+            this.query = this.query.select(fields)
         }else {
             this.query = this.query.select("-__v")
         }
