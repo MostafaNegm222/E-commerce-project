@@ -55,7 +55,7 @@ Listed in `.env.example` (no secrets are stored in the repo):
 - **Products (`/products`)**: public list with filtering (`gt`, `gte`, `lt`, `lte`), search, sort and pagination; get by id or slug; related products. Admin: create and update with a cover image and up to 5 more images, soft delete, permanent delete, list deleted products, product statistics.
 - **Categories (`/category`)**: public read; admin create, update, soft delete and delete with image upload.
 - **Cart (`/cart`)**: get, add a product (with colour and size), change quantity, remove an item, clear. Checks stock and uses the discounted price when a product has one.
-- **Orders (`/order`)**: cash order from the cart, or a Stripe Checkout session (currency EGP); a Stripe webhook (`/webhook-checkout`) creates the paid order. Users see their own orders; admins mark orders paid, delivered, or set the status.
+- **Orders (`/order`)**: cash order from the cart, or a Stripe Checkout session (currency EGP); a Stripe webhook (`/webhook-checkout`) creates the paid order. Stock is taken with a conditional update at checkout, so it cannot go below zero when two people buy the last item. Users see their own orders; admins mark orders paid, delivered, or set the status.
 - **Admin users (`/users`)**: list, create, view, change role, soft delete, restore and delete users.
 - **General**: Helmet, CORS, request logging, global rate limit of 100 requests per 15 minutes, one global error handler, and a 404 response for unknown routes. Code is organized one folder per feature under `Features/` (route, controller, service, model).
 
