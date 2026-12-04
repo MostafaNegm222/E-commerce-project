@@ -7,6 +7,28 @@ const ApiFeatures = require('../../utils/ApiFeatures');
 const User = require('../users/users.model');
 
 class OrderService {
+  // Takes stock only when enough is left, so stock never goes below zero.
+  // If one item is short, the items already taken are put back.
+  static async reserveStock(cartItems) {
+    const taken = [];
+    for (const item of cartItems) {
+      const res = await Product.updateOne(
+        { _id: item.product, stock: { $gte: item.quantity } },
+        { $inc: { stock: -item.quantity, sold: +item.quantity } },
+      );
+      if (res.modifiedCount !== 1) {
+        for (const t of taken) {
+          await Product.updateOne(
+            { _id: t.product },
+            { $inc: { stock: +t.quantity, sold: -t.quantity } },
+          );
+        }
+        throw new AppError('One of the items in your cart is out of stock', 400);
+      }
+      taken.push(item);
+    }
+  }
+
   static async createCashOrder(userId, shippingAddress) {
     const taxPrice = 0;
     const shippingPrice = 0; 
@@ -22,6 +44,8 @@ class OrderService {
 
     const totalOrderPrice = cartPrice + taxPrice + shippingPrice;
 
+    await this.reserveStock(cart.cartItems);
+
     const order = await Order.create({
       user: userId,
       cartItems: cart.cartItems,
@@ -34,16 +58,6 @@ class OrderService {
     });
 
     if (order) {
-      const bulkOptions = cart.cartItems.map((item) => ({
-        updateOne: {
-          filter: { _id: item.product },
-          update: {
-            $inc: { stock: -item.quantity, sold: +item.quantity },
-          },
-        },
-      }));
-
-      await Product.bulkWrite(bulkOptions);
       await Cart.findByIdAndDelete(cart._id);
     }
 
@@ -56,7 +70,9 @@ class OrderService {
       filter.user = userId;
     }
 
-    const features = new ApiFeatures(Order.find(filter), query)
+    const features = new ApiFeatures(Order.find(filter), query, {
+      blockedFields: userRole !== 'admin' ? ['user'] : [],
+    })
       .filter()
       .sort()
       .pagination();
@@ -124,6 +140,9 @@ class OrderService {
 
     const totalOrderPrice = cartPrice;
 
+    const frontendUrl =
+      process.env.FRONTEND_LINK || `${req.protocol}://${req.get('host')}`;
+
     const session = await stripe.checkout.sessions.create({
       payment_method_types: ['card'],
       line_items: [
@@ -146,8 +165,8 @@ class OrderService {
         shippingAddress: JSON.stringify(shippingAddress),
         userId: userId.toString(),
       },
-      success_url: `${req.protocol}://${req.get('host')}/order/success`,
-      cancel_url: `${req.protocol}://${req.get('host')}/cart`,
+      success_url: `${frontendUrl}/order/success`,
+      cancel_url: `${frontendUrl}/cart`,
     });
 
     return session;
@@ -167,7 +186,13 @@ class OrderService {
     const cart = await Cart.findById(cartId);
     const user = await User.findById(userId);
 
-    if (!cart || !user) return;
+    if (!cart || !user) {
+      // The customer has already paid, so never drop this silently.
+      console.error(
+        `Paid Stripe session ${stripeSessionId} has no cart or user (cart: ${cartId}, user: ${userId}). Needs manual review.`,
+      );
+      return;
+    }
 
 
     const order = await Order.create({
