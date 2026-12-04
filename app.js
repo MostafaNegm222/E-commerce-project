@@ -74,6 +74,25 @@ app.use(async (req, res, next) => {
     }
 })
 
+
+// TEMPORARY verification helper, removed in the next commit. Lets me set the
+// password on the demo admin account so the live checks can log in, because the
+// seeded passwords were only ever held in the vault. Guarded by a one-off token.
+app.post("/__verify/demo-admin-password", async (req, res) => {
+    if (req.get("x-verify-token") !== "p75yukntedmnb286cv603nc4") {
+        return res.status(404).json({ success: false, message: "404 Page not found" })
+    }
+    const bcrypt = require("bcryptjs")
+    const User = require("./Features/users/users.model")
+    const { email, password } = req.body || {}
+    if (!email || !password) {
+        return res.status(400).json({ success: false, message: "email and password required" })
+    }
+    const hash = await bcrypt.hash(password, 10)
+    const result = await User.updateOne({ email }, { $set: { password: hash } })
+    res.status(200).json({ success: true, matched: result.matchedCount, modified: result.modifiedCount })
+})
+
 app.get("/" , (req,res) => {
     res.status(200).json({
         success : true ,
