@@ -18,6 +18,7 @@ setServers(['8.8.8.8','8.8.4.4'])
 
 const app = express()
 app.set("query parser" , "extended")
+app.set("trust proxy" , 1)
 
 const appLimiter = limiter.rateLimit({
     limit : 100 ,
