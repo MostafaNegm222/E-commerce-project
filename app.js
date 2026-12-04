@@ -158,6 +158,27 @@ app.get("/__diag/driver", async (req, res) => {
     }
 })
 
+
+app.get("/__diag/connect", async (req, res) => {
+    const mongoose = require("mongoose")
+    const started = Date.now()
+    const logs = []
+    const origLog = console.log
+    const origError = console.error
+    console.log = (...args) => { logs.push(args.map(String).join(" ")); origLog(...args) }
+    console.error = (...args) => { logs.push("ERR " + args.map(String).join(" ")); origError(...args) }
+    let thrown = null
+    try {
+        await mongoose.connect(process.env.PRODUCTION_DATABASE_LINK, { serverSelectionTimeoutMS: 8000, connectTimeoutMS: 8000 })
+    } catch (e) {
+        thrown = { name: e && e.name, message: diagClean(e), stack: String((e && e.stack) || "").split("\n").slice(0, 6) }
+    } finally {
+        console.log = origLog
+        console.error = origError
+    }
+    res.status(200).json({ ms: Date.now() - started, readyState: mongoose.connection.readyState, thrown, logs })
+})
+
 app.use('/auth',authRouter)
 app.use('/users',usersRouter)
 app.use('/products',productRouter)
