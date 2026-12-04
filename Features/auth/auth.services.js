@@ -199,7 +199,7 @@ class AuthService {
     const userExisting = await this.findUser({ resetToken: token });
     if (!userExisting || userExisting.resetTokenExpired < Date.now())
       throw new AppError(`This token is invalid or Expired`, 400);
-    if (password.length < 6)
+    if (typeof password !== "string" || password.length < 6)
       throw new AppError(`Password must be 6 characters or more`, 400);
     userExisting.password = password;
     userExisting.resetToken = undefined;
