@@ -4,6 +4,8 @@
 
 The back end of an online store, built with Node.js, Express and MongoDB. It handles the full shopping flow: accounts (including Google sign-in), a product catalogue with images, categories, a shopping cart, and orders paid by card with Stripe or cash on delivery. Admin routes are protected by role.
 
+> The branch `legacy-before-security-fixes` (tag `v1-before-security-fixes`) keeps the intentionally simpler original version of this API, from before the security fixes, for teaching.
+
 ## 2. Technologies and Versions
 
 - Node.js with Express ^5.2.1
